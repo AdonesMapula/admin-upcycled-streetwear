@@ -43,22 +43,58 @@ const Dashboard = () => {
       const ordersSnap = await getDocs(collection(db, "orders"));
       const orders = ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   
-      // Calculate stats
+      // Helper to get month/year from string date
+      const getMonthYear = (dateStr) => {
+        const d = new Date(dateStr);
+        return { month: d.getMonth(), year: d.getFullYear() };
+      };
+  
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+      const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+      const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+  
+      // Filter orders by month
+      const currentMonthOrders = orders.filter(order => {
+        const { month, year } = getMonthYear(order.date);
+        return month === currentMonth && year === currentYear;
+      });
+  
+      const prevMonthOrders = orders.filter(order => {
+        const { month, year } = getMonthYear(order.date);
+        return month === prevMonth && year === prevYear;
+      });
+  
+      // Calculate totals
       const totalSales = orders.reduce((sum, order) => sum + (order.price || 0), 0);
       const totalProducts = products.length;
       const totalCustomers = new Set(orders.map(order => order.customerId)).size;
   
-      // Calculate monthly sales (assuming `date` field is a Firestore Timestamp)
-      const currentMonth = new Date().getMonth();
-      const monthlySales = orders
-        .filter(order => order.date?.toDate().getMonth() === currentMonth)
-        .reduce((sum, order) => sum + (order.price || 0), 0);
+      const monthlySales = currentMonthOrders.reduce((sum, order) => sum + (order.price || 0), 0);
+      const prevMonthlySales = prevMonthOrders.reduce((sum, order) => sum + (order.price || 0), 0);
   
+      const currentMonthCustomers = new Set(currentMonthOrders.map(order => order.customerId)).size;
+      const prevMonthCustomers = new Set(prevMonthOrders.map(order => order.customerId)).size;
+  
+      // Growth calculation helper
+      const calcGrowth = (current, prev) => {
+        if (prev === 0 && current > 0) return 100; // from 0 to something
+        if (prev === 0 && current === 0) return 0; // no change
+        return (((current - prev) / prev) * 100).toFixed(1);
+      };
+  
+      const salesGrowth = calcGrowth(monthlySales, prevMonthlySales);
+      const customerGrowth = calcGrowth(currentMonthCustomers, prevMonthCustomers);
+  
+      // Set stats
       setStats({
-        totalSales,
-        totalProducts,
-        totalCustomers,
-        monthlySales
+        totalSales: totalSales || 0,
+        totalProducts: totalProducts || 0,
+        totalCustomers: totalCustomers || 0,
+        monthlySales: monthlySales || 0,
+        salesGrowth: salesGrowth,
+        customerGrowth: customerGrowth
       });
   
       // Fetch recent orders (last 5)
@@ -71,7 +107,7 @@ const Dashboard = () => {
       const recentOrders = recentOrdersSnap.docs.map(doc => ({
         id: doc.id,
         ...doc.data(),
-        date: doc.data().date?.toDate().toISOString().split("T")[0] // format as YYYY-MM-DD
+        date: doc.data().date // already a string
       }));
   
       setRecentOrders(recentOrders);
@@ -82,6 +118,8 @@ const Dashboard = () => {
       setLoading(false);
     }
   };
+  
+  
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -131,6 +169,37 @@ const Dashboard = () => {
       </div>
     );
   }
+
+  const StatCard = ({ label, value, growth, icon: Icon, bgColor, iconColor }) => {
+    const isPositive = growth >= 0;
+  
+    return (
+      <div className="card">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium text-gray-600">{label}</p>
+            <p className="text-2xl font-bold text-secondary">{value}</p>
+            <p
+              className={`text-sm flex items-center mt-1 ${
+                isPositive ? "text-green-600" : "text-red-600"
+              }`}
+            >
+              {isPositive ? (
+                <TrendingUp className="h-4 w-4 mr-1" />
+              ) : (
+                <TrendingDown className="h-4 w-4 mr-1" />
+              )}
+              {growth.toFixed(1)}% from last period
+            </p>
+          </div>
+          <div className={`${bgColor} p-3 rounded-full`}>
+            <Icon className={`h-6 w-6 ${iconColor}`} />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
 
   return (
     <div className="p-8">
