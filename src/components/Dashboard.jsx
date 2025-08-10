@@ -33,44 +33,51 @@ const Dashboard = () => {
   }, []);
 
   const fetchDashboardData = async () => {
+    setLoading(true);
     try {
-      // Mock data for demo purposes
-      // In real implementation, fetch from Firebase
+      // Fetch all products
+      const productsSnap = await getDocs(collection(db, "products"));
+      const products = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  
+      // Fetch all orders
+      const ordersSnap = await getDocs(collection(db, "orders"));
+      const orders = ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  
+      // Calculate stats
+      const totalSales = orders.reduce((sum, order) => sum + (order.price || 0), 0);
+      const totalProducts = products.length;
+      const totalCustomers = new Set(orders.map(order => order.customerId)).size;
+  
+      // Calculate monthly sales (assuming `date` field is a Firestore Timestamp)
+      const currentMonth = new Date().getMonth();
+      const monthlySales = orders
+        .filter(order => order.date?.toDate().getMonth() === currentMonth)
+        .reduce((sum, order) => sum + (order.price || 0), 0);
+  
       setStats({
-        totalSales: 125000,
-        totalProducts: 45,
-        totalCustomers: 89,
-        monthlySales: 18500
+        totalSales,
+        totalProducts,
+        totalCustomers,
+        monthlySales
       });
-
-      setRecentOrders([
-        {
-          id: '1',
-          customer: 'John Doe',
-          product: 'Vintage Denim Jacket',
-          price: 2500,
-          status: 'mine',
-          date: '2024-01-15'
-        },
-        {
-          id: '2',
-          customer: 'Jane Smith',
-          product: 'Upcycled T-Shirt',
-          price: 800,
-          status: 'grab',
-          date: '2024-01-14'
-        },
-        {
-          id: '3',
-          customer: 'Mike Johnson',
-          product: 'Recycled Hoodie',
-          price: 1200,
-          status: 'steal',
-          date: '2024-01-13'
-        }
-      ]);
+  
+      // Fetch recent orders (last 5)
+      const recentOrdersQuery = query(
+        collection(db, "orders"),
+        orderBy("date", "desc"),
+        limit(5)
+      );
+      const recentOrdersSnap = await getDocs(recentOrdersQuery);
+      const recentOrders = recentOrdersSnap.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        date: doc.data().date?.toDate().toISOString().split("T")[0] // format as YYYY-MM-DD
+      }));
+  
+      setRecentOrders(recentOrders);
+  
     } catch (error) {
-      console.error('Error fetching dashboard data:', error);
+      console.error("Error fetching dashboard data:", error);
     } finally {
       setLoading(false);
     }

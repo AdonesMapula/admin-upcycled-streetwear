@@ -5,6 +5,7 @@ import Login from './components/Login';
 import ProductManagement from './components/ProductManagement';
 import SalesAnalytics from './components/SalesAnalytics';
 import CustomerManagement from './components/CustomerManagement';
+
 import Sidebar from './components/Sidebar';
 import { auth } from './firebase/config';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -47,6 +48,7 @@ function App() {
             <Route path="/products" element={<ProductManagement />} />
             <Route path="/sales" element={<SalesAnalytics />} />
             <Route path="/customers" element={<CustomerManagement />} />
+
           </Routes>
         </main>
       </div>

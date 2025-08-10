@@ -1,5 +1,16 @@
 import { useState, useEffect } from 'react';
 import { 
+  collection, 
+  getDocs, 
+  doc, 
+  updateDoc, 
+  query, 
+  where,
+  orderBy,
+  onSnapshot
+} from 'firebase/firestore';
+import { db } from '../firebase/config';
+import { 
   Users, 
   Search, 
   Filter,
@@ -28,6 +39,12 @@ const CustomerManagement = () => {
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [emailData, setEmailData] = useState({ subject: '', message: '' });
+  const [customerOrders, setCustomerOrders] = useState([]);
+  const [error, setError] = useState(null);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [modalMessage, setModalMessage] = useState('');
+  const [modalTitle, setModalTitle] = useState('');
 
   useEffect(() => {
     fetchCustomers();
@@ -35,115 +52,73 @@ const CustomerManagement = () => {
 
   const fetchCustomers = async () => {
     try {
-      // Mock customer data for demo purposes
-      const mockCustomers = [
-        {
-          id: '1',
-          name: 'John Doe',
-          email: 'john.doe@email.com',
-          phone: '+63 912 345 6789',
-          address: 'Manila, Philippines',
-          totalOrders: 5,
-          totalSpent: 8500,
-          lastOrder: '2024-01-15',
-          status: 'active',
-          preferences: ['Jackets', 'T-Shirts'],
-          joinDate: '2023-06-15'
-        },
-        {
-          id: '2',
-          name: 'Jane Smith',
-          email: 'jane.smith@email.com',
-          phone: '+63 923 456 7890',
-          address: 'Quezon City, Philippines',
-          totalOrders: 3,
-          totalSpent: 3200,
-          lastOrder: '2024-01-14',
-          status: 'active',
-          preferences: ['Hoodies', 'Sweaters'],
-          joinDate: '2023-08-20'
-        },
-        {
-          id: '3',
-          name: 'Mike Johnson',
-          email: 'mike.johnson@email.com',
-          phone: '+63 934 567 8901',
-          address: 'Cebu City, Philippines',
-          totalOrders: 2,
-          totalSpent: 1800,
-          lastOrder: '2024-01-13',
-          status: 'inactive',
-          preferences: ['Pants', 'Accessories'],
-          joinDate: '2023-09-10'
-        },
-        {
-          id: '4',
-          name: 'Sarah Wilson',
-          email: 'sarah.wilson@email.com',
-          phone: '+63 945 678 9012',
-          address: 'Davao City, Philippines',
-          totalOrders: 7,
-          totalSpent: 12500,
-          lastOrder: '2024-01-12',
-          status: 'active',
-          preferences: ['Jackets', 'Hoodies', 'T-Shirts'],
-          joinDate: '2023-05-05'
-        },
-        {
-          id: '5',
-          name: 'David Brown',
-          email: 'david.brown@email.com',
-          phone: '+63 956 789 0123',
-          address: 'Baguio City, Philippines',
-          totalOrders: 1,
-          totalSpent: 1800,
-          lastOrder: '2024-01-11',
-          status: 'new',
-          preferences: ['Sweaters'],
-          joinDate: '2024-01-11'
-        }
-      ];
-      setCustomers(mockCustomers);
+      setLoading(true);
+      setError(null);
+      
+      console.log('Attempting to fetch customers from Firebase...');
+      
+      // Check if db is properly initialized
+      if (!db) {
+        throw new Error('Firebase database not initialized');
+      }
+      
+      // Fetch from Firebase
+      const customersRef = collection(db, 'customers');
+      console.log('Customers collection reference created');
+      
+      const customersSnapshot = await getDocs(customersRef);
+      console.log('Firebase response received:', customersSnapshot);
+      
+      if (!customersSnapshot.empty) {
+        const customersData = customersSnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        console.log('Customers fetched from Firebase:', customersData);
+        setCustomers(customersData);
+      } else {
+        console.log('No customers found in Firebase');
+        setCustomers([]);
+        setError('No customers found in database.');
+      }
     } catch (error) {
       console.error('Error fetching customers:', error);
+      setError(`Failed to load customers from Firebase: ${error.message}`);
+      setCustomers([]);
     } finally {
       setLoading(false);
     }
   };
 
-  // Mock order data for customers
-  const getCustomerOrders = (customerId) => {
-    const mockOrders = {
-      '1': [
-        { id: '1', product: 'Vintage Denim Jacket', price: 2500, status: 'mine', date: '2024-01-15' },
-        { id: '2', product: 'Upcycled T-Shirt', price: 800, status: 'grab', date: '2024-01-10' },
-        { id: '3', product: 'Recycled Hoodie', price: 1200, status: 'steal', date: '2024-01-05' },
-        { id: '4', product: 'Vintage Sweater', price: 1500, status: 'mine', date: '2023-12-20' },
-        { id: '5', product: 'Upcycled Jeans', price: 2500, status: 'grab', date: '2023-12-15' }
-      ],
-      '2': [
-        { id: '6', product: 'Vintage Hoodie', price: 1800, status: 'mine', date: '2024-01-14' },
-        { id: '7', product: 'Recycled Sweater', price: 900, status: 'grab', date: '2024-01-08' },
-        { id: '8', product: 'Upcycled T-Shirt', price: 500, status: 'steal', date: '2024-01-02' }
-      ],
-      '3': [
-        { id: '9', product: 'Vintage Pants', price: 1200, status: 'mine', date: '2024-01-13' },
-        { id: '10', product: 'Recycled Accessories', price: 600, status: 'grab', date: '2024-01-07' }
-      ],
-      '4': [
-        { id: '11', product: 'Vintage Jacket', price: 2800, status: 'mine', date: '2024-01-12' },
-        { id: '12', product: 'Upcycled Hoodie', price: 1600, status: 'grab', date: '2024-01-09' },
-        { id: '13', product: 'Recycled T-Shirt', price: 700, status: 'steal', date: '2024-01-06' },
-        { id: '14', product: 'Vintage Sweater', price: 1400, status: 'mine', date: '2024-01-03' },
-        { id: '15', product: 'Upcycled Jacket', price: 2200, status: 'grab', date: '2023-12-28' },
-        { id: '16', product: 'Recycled Hoodie', price: 1300, status: 'steal', date: '2023-12-25' },
-        { id: '17', product: 'Vintage T-Shirt', price: 600, status: 'mine', date: '2023-12-20' }
-      ],
-      '5': [
-        { id: '18', product: 'Vintage Sweater', price: 1800, status: 'mine', date: '2024-01-11' }
-      ]
-    };
-    return mockOrders[customerId] || [];
+  const getCustomerOrders = async (customerId) => {
+    try {
+      console.log('Fetching orders for customer:', customerId);
+      
+      // Check if db is properly initialized
+      if (!db) {
+        throw new Error('Firebase database not initialized');
+      }
+      
+      // Fetch from Firebase
+      const ordersRef = collection(db, 'orders');
+      const q = query(ordersRef, where('customerId', '==', customerId));
+      const ordersSnapshot = await getDocs(q);
+      
+      if (!ordersSnapshot.empty) {
+        const ordersData = ordersSnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        console.log('Orders fetched from Firebase:', ordersData);
+        return ordersData;
+      } else {
+        console.log('No orders found in Firebase');
+        return [];
+      }
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+      return [];
+    }
   };
 
   const filteredCustomers = customers.filter(customer => {
@@ -195,9 +170,13 @@ const CustomerManagement = () => {
     setShowCustomerModal(true);
   };
 
-  const handleViewOrders = (customer) => {
+  const handleViewOrders = async (customer) => {
     setSelectedCustomer(customer);
     setShowOrdersModal(true);
+    
+    // Fetch orders for this customer
+    const orders = await getCustomerOrders(customer.id);
+    setCustomerOrders(orders);
   };
 
   const handleEditProfile = (customer) => {
@@ -211,14 +190,36 @@ const CustomerManagement = () => {
     setShowEmailModal(true);
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (editingCustomer) {
-      setCustomers(prev => prev.map(c => 
-        c.id === editingCustomer.id ? editingCustomer : c
-      ));
-      setShowEditModal(false);
-      setEditingCustomer(null);
-      alert('Customer profile updated successfully!');
+      try {
+        console.log('Updating customer in Firebase:', editingCustomer.id);
+        const customerRef = doc(db, 'customers', editingCustomer.id);
+        await updateDoc(customerRef, {
+          name: editingCustomer.name,
+          email: editingCustomer.email,
+          phone: editingCustomer.phone,
+          address: editingCustomer.address,
+          status: editingCustomer.status
+        });
+        console.log('Customer updated in Firebase successfully');
+        
+        // Update local state
+        setCustomers(prev => prev.map(c => 
+          c.id === editingCustomer.id ? editingCustomer : c
+        ));
+        
+        setShowEditModal(false);
+        setEditingCustomer(null);
+        setModalTitle('Success');
+        setModalMessage('Customer profile updated successfully!');
+        setShowSuccessModal(true);
+      } catch (error) {
+        console.error('Error updating customer:', error);
+        setModalTitle('Error');
+        setModalMessage(`Failed to update customer: ${error.message}`);
+        setShowErrorModal(true);
+      }
     }
   };
 
@@ -226,9 +227,13 @@ const CustomerManagement = () => {
     if (emailData.subject && emailData.message) {
       setShowEmailModal(false);
       setEmailData({ subject: '', message: '' });
-      alert(`Email sent to ${selectedCustomer.email} successfully!`);
+      setModalTitle('Email Sent');
+      setModalMessage(`Email sent to ${selectedCustomer.email} successfully!`);
+      setShowSuccessModal(true);
     } else {
-      alert('Please fill in both subject and message.');
+      setModalTitle('Validation Error');
+      setModalMessage('Please fill in both subject and message.');
+      setShowErrorModal(true);
     }
   };
 
@@ -249,9 +254,25 @@ const CustomerManagement = () => {
 
   return (
     <div className="p-8">
+      {error && (
+        <div className="mb-4 p-4 bg-yellow-100 border border-yellow-400 text-yellow-700 rounded">
+          <div className="flex items-center justify-between">
+            <span>{error}</span>
+            <button 
+              onClick={() => setError(null)}
+              className="text-yellow-600 hover:text-yellow-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+      
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-secondary mb-2">Customer Management</h1>
-        <p className="text-gray-600">Manage your customer profiles and track their activity</p>
+        <div>
+          <h1 className="text-3xl font-bold text-secondary mb-2">Customer Management</h1>
+          <p className="text-gray-600">Manage your customer profiles and track their activity</p>
+        </div>
       </div>
 
       {/* Search and Filter */}
@@ -425,13 +446,13 @@ const CustomerManagement = () => {
       {/* Customer Detail Modal */}
       {showCustomerModal && selectedCustomer && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between mb-6 border-b border-gray-200 pb-4">
                 <h2 className="text-xl font-semibold text-secondary">Customer Details</h2>
                 <button
                   onClick={() => setShowCustomerModal(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -530,22 +551,22 @@ const CustomerManagement = () => {
       {/* Orders Modal */}
       {showOrdersModal && selectedCustomer && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between mb-6 border-b border-gray-200 pb-4">
                 <h2 className="text-xl font-semibold text-secondary">
                   Order History - {selectedCustomer.name}
                 </h2>
                 <button
                   onClick={() => setShowOrdersModal(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
               
               <div className="space-y-4">
-                {getCustomerOrders(selectedCustomer.id).map((order) => (
+                {customerOrders.map((order) => (
                   <div key={order.id} className="border border-gray-200 rounded-lg p-4">
                     <div className="flex items-center justify-between">
                       <div>
@@ -571,13 +592,13 @@ const CustomerManagement = () => {
       {/* Edit Profile Modal */}
       {showEditModal && editingCustomer && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-2xl w-full">
+          <div className="bg-white rounded-lg max-w-2xl w-full shadow-xl">
             <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between mb-6 border-b border-gray-200 pb-4">
                 <h2 className="text-xl font-semibold text-secondary">Edit Customer Profile</h2>
                 <button
                   onClick={() => setShowEditModal(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -641,13 +662,13 @@ const CustomerManagement = () => {
               <div className="flex space-x-3 pt-6">
                 <button
                   onClick={() => setShowEditModal(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSaveEdit}
-                  className="flex-1 btn-primary"
+                  className="flex-1 btn-primary font-medium"
                 >
                   Save Changes
                 </button>
@@ -660,13 +681,13 @@ const CustomerManagement = () => {
       {/* Send Email Modal */}
       {showEmailModal && selectedCustomer && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-2xl w-full">
+          <div className="bg-white rounded-lg max-w-2xl w-full shadow-xl">
             <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between mb-6 border-b border-gray-200 pb-4">
                 <h2 className="text-xl font-semibold text-secondary">Send Email to {selectedCustomer.name}</h2>
                 <button
                   onClick={() => setShowEmailModal(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -708,16 +729,80 @@ const CustomerManagement = () => {
               <div className="flex space-x-3 pt-6">
                 <button
                   onClick={() => setShowEmailModal(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSendEmailSubmit}
-                  className="flex-1 btn-primary flex items-center justify-center space-x-2"
+                  className="flex-1 btn-primary flex items-center justify-center space-x-2 font-medium"
                 >
                   <Send className="h-4 w-4" />
                   <span>Send Email</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-md w-full">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-semibold text-green-600">{modalTitle}</h2>
+                <button
+                  onClick={() => setShowSuccessModal(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              
+              <div className="mb-6">
+                <p className="text-gray-700">{modalMessage}</p>
+              </div>
+              
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowSuccessModal(false)}
+                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Modal */}
+      {showErrorModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-md w-full">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-semibold text-red-600">{modalTitle}</h2>
+                <button
+                  onClick={() => setShowErrorModal(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              
+              <div className="mb-6">
+                <p className="text-gray-700">{modalMessage}</p>
+              </div>
+              
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowErrorModal(false)}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                >
+                  OK
                 </button>
               </div>
             </div>

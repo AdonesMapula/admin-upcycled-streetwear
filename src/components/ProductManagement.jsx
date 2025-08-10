@@ -34,49 +34,19 @@ const ProductManagement = () => {
   }, []);
 
   const fetchProducts = async () => {
+    setLoading(true);
     try {
-      // Mock data for demo purposes
-      const mockProducts = [
-        {
-          id: '1',
-          name: 'Vintage Denim Jacket',
-          description: 'Classic 90s denim jacket with unique patches',
-          price: 2500,
-          category: 'Jackets',
-          size: 'M',
-          condition: 'Good',
-          status: 'available',
-          imageUrl: 'https://via.placeholder.com/150',
-          createdAt: new Date('2024-01-10')
-        },
-        {
-          id: '2',
-          name: 'Upcycled T-Shirt',
-          description: 'Hand-painted graphic tee made from recycled cotton',
-          price: 800,
-          category: 'T-Shirts',
-          size: 'L',
-          condition: 'Excellent',
-          status: 'sold',
-          imageUrl: 'https://via.placeholder.com/150',
-          createdAt: new Date('2024-01-12')
-        },
-        {
-          id: '3',
-          name: 'Recycled Hoodie',
-          description: 'Cozy hoodie made from recycled materials',
-          price: 1200,
-          category: 'Hoodies',
-          size: 'S',
-          condition: 'Good',
-          status: 'available',
-          imageUrl: 'https://via.placeholder.com/150',
-          createdAt: new Date('2024-01-15')
-        }
-      ];
-      setProducts(mockProducts);
+      const productsCollection = collection(db, "products"); // 'products' is your Firestore collection name
+      const snapshot = await getDocs(productsCollection);
+  
+      const fetchedProducts = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+  
+      setProducts(fetchedProducts);
     } catch (error) {
-      console.error('Error fetching products:', error);
+      console.error("Error fetching products:", error);
     } finally {
       setLoading(false);
     }

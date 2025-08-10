@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../firebase/config';
 import { 
   TrendingUp, 
   TrendingDown,
@@ -30,57 +32,22 @@ const SalesAnalytics = () => {
 
   const fetchSalesData = async () => {
     try {
-      // Mock sales data for demo purposes
-      const mockSalesData = [
-        {
-          id: '1',
-          customer: 'John Doe',
-          product: 'Vintage Denim Jacket',
-          price: 2500,
-          status: 'mine',
-          date: '2024-01-15',
-          category: 'Jackets'
-        },
-        {
-          id: '2',
-          customer: 'Jane Smith',
-          product: 'Upcycled T-Shirt',
-          price: 800,
-          status: 'grab',
-          date: '2024-01-14',
-          category: 'T-Shirts'
-        },
-        {
-          id: '3',
-          customer: 'Mike Johnson',
-          product: 'Recycled Hoodie',
-          price: 1200,
-          status: 'steal',
-          date: '2024-01-13',
-          category: 'Hoodies'
-        },
-        {
-          id: '4',
-          customer: 'Sarah Wilson',
-          product: 'Vintage Sweater',
-          price: 1500,
-          status: 'mine',
-          date: '2024-01-12',
-          category: 'Sweaters'
-        },
-        {
-          id: '5',
-          customer: 'David Brown',
-          product: 'Upcycled Jeans',
-          price: 1800,
-          status: 'grab',
-          date: '2024-01-11',
-          category: 'Pants'
-        }
-      ];
-      setSalesData(mockSalesData);
+      // Fetch orders from Firebase
+      const ordersRef = collection(db, 'orders');
+      const ordersSnapshot = await getDocs(ordersRef);
+      
+      if (!ordersSnapshot.empty) {
+        const ordersData = ordersSnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setSalesData(ordersData);
+      } else {
+        setSalesData([]);
+      }
     } catch (error) {
       console.error('Error fetching sales data:', error);
+      setSalesData([]);
     } finally {
       setLoading(false);
     }
