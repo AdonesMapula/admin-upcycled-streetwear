@@ -6,7 +6,8 @@ import {
   TrendingUp, 
   Users, 
   LogOut,
-  X
+  X,
+  Newspaper
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../firebase/config';
@@ -18,6 +19,7 @@ const Sidebar = () => {
   const menuItems = [
     { path: '/', icon: LayoutDashboard, label: 'Dashboard' },
     { path: '/products', icon: Package, label: 'Products' },
+    { path: '/news', icon: Newspaper, label: 'News'},
     { path: '/sales', icon: TrendingUp, label: 'Sales Analytics' },
     { path: '/customers', icon: Users, label: 'Customers' },
   ];

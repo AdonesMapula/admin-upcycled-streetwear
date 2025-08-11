@@ -24,6 +24,7 @@ const Dashboard = () => {
     monthlySales: 0
   });
   const [recentOrders, setRecentOrders] = useState([]);
+  const [latestNews, setLatestNews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [showInventoryModal, setShowInventoryModal] = useState(false);
@@ -33,93 +34,104 @@ const Dashboard = () => {
   }, []);
 
   const fetchDashboardData = async () => {
-    setLoading(true);
-    try {
-      // Fetch all products
-      const productsSnap = await getDocs(collection(db, "products"));
-      const products = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  
-      // Fetch all orders
-      const ordersSnap = await getDocs(collection(db, "orders"));
-      const orders = ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  
-      // Helper to get month/year from string date
-      const getMonthYear = (dateStr) => {
-        const d = new Date(dateStr);
-        return { month: d.getMonth(), year: d.getFullYear() };
-      };
-  
-      const now = new Date();
-      const currentMonth = now.getMonth();
-      const currentYear = now.getFullYear();
-      const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-      const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
-  
-      // Filter orders by month
-      const currentMonthOrders = orders.filter(order => {
-        const { month, year } = getMonthYear(order.date);
-        return month === currentMonth && year === currentYear;
-      });
-  
-      const prevMonthOrders = orders.filter(order => {
-        const { month, year } = getMonthYear(order.date);
-        return month === prevMonth && year === prevYear;
-      });
-  
-      // Calculate totals
-      const totalSales = orders.reduce((sum, order) => sum + (order.price || 0), 0);
-      const totalProducts = products.length;
-      const totalCustomers = new Set(orders.map(order => order.customerId)).size;
-  
-      const monthlySales = currentMonthOrders.reduce((sum, order) => sum + (order.price || 0), 0);
-      const prevMonthlySales = prevMonthOrders.reduce((sum, order) => sum + (order.price || 0), 0);
-  
-      const currentMonthCustomers = new Set(currentMonthOrders.map(order => order.customerId)).size;
-      const prevMonthCustomers = new Set(prevMonthOrders.map(order => order.customerId)).size;
-  
-      // Growth calculation helper
-      const calcGrowth = (current, prev) => {
-        if (prev === 0 && current > 0) return 100; // from 0 to something
-        if (prev === 0 && current === 0) return 0; // no change
-        return (((current - prev) / prev) * 100).toFixed(1);
-      };
-  
-      const salesGrowth = calcGrowth(monthlySales, prevMonthlySales);
-      const customerGrowth = calcGrowth(currentMonthCustomers, prevMonthCustomers);
-  
-      // Set stats
-      setStats({
-        totalSales: totalSales || 0,
-        totalProducts: totalProducts || 0,
-        totalCustomers: totalCustomers || 0,
-        monthlySales: monthlySales || 0,
-        salesGrowth: salesGrowth,
-        customerGrowth: customerGrowth
-      });
-  
-      // Fetch recent orders (last 5)
-      const recentOrdersQuery = query(
-        collection(db, "orders"),
-        orderBy("date", "desc"),
-        limit(5)
-      );
-      const recentOrdersSnap = await getDocs(recentOrdersQuery);
-      const recentOrders = recentOrdersSnap.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-        date: doc.data().date // already a string
-      }));
-  
-      setRecentOrders(recentOrders);
-  
-    } catch (error) {
-      console.error("Error fetching dashboard data:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-  
-  
+  setLoading(true);
+  try {
+    // Fetch all products
+    const productsSnap = await getDocs(collection(db, "products"));
+    const products = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+    // Fetch all orders
+    const ordersSnap = await getDocs(collection(db, "orders"));
+    const orders = ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+    // Helper to get month/year from string date
+    const getMonthYear = (dateStr) => {
+      const d = new Date(dateStr);
+      return { month: d.getMonth(), year: d.getFullYear() };
+    };
+
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+    const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+    const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+
+    // Filter orders by month
+    const currentMonthOrders = orders.filter(order => {
+      const { month, year } = getMonthYear(order.date);
+      return month === currentMonth && year === currentYear;
+    });
+
+    const prevMonthOrders = orders.filter(order => {
+      const { month, year } = getMonthYear(order.date);
+      return month === prevMonth && year === prevYear;
+    });
+
+    // Calculate totals
+    const totalSales = orders.reduce((sum, order) => sum + (order.price || 0), 0);
+    const totalProducts = products.length;
+    const totalCustomers = new Set(orders.map(order => order.customerId)).size;
+
+    const monthlySales = currentMonthOrders.reduce((sum, order) => sum + (order.price || 0), 0);
+    const prevMonthlySales = prevMonthOrders.reduce((sum, order) => sum + (order.price || 0), 0);
+
+    const currentMonthCustomers = new Set(currentMonthOrders.map(order => order.customerId)).size;
+    const prevMonthCustomers = new Set(prevMonthOrders.map(order => order.customerId)).size;
+
+    // Growth calculation helper
+    const calcGrowth = (current, prev) => {
+      if (prev === 0 && current > 0) return 100; // from 0 to something
+      if (prev === 0 && current === 0) return 0; // no change
+      return (((current - prev) / prev) * 100).toFixed(1);
+    };
+
+    const salesGrowth = calcGrowth(monthlySales, prevMonthlySales);
+    const customerGrowth = calcGrowth(currentMonthCustomers, prevMonthCustomers);
+
+    // Set stats
+    setStats({
+      totalSales: totalSales || 0,
+      totalProducts: totalProducts || 0,
+      totalCustomers: totalCustomers || 0,
+      monthlySales: monthlySales || 0,
+      salesGrowth: salesGrowth,
+      customerGrowth: customerGrowth
+    });
+
+    // Fetch recent orders (last 5)
+    const recentOrdersQuery = query(
+      collection(db, "orders"),
+      orderBy("date", "desc"),
+      limit(5)
+    );
+    const recentOrdersSnap = await getDocs(recentOrdersQuery);
+    const recentOrders = recentOrdersSnap.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+      date: doc.data().date // already a string
+    }));
+    setRecentOrders(recentOrders);
+
+    // --- NEW: Fetch latest 3 news ordered by createdAt descending ---
+    const newsQuery = query(
+      collection(db, "News"),
+      orderBy("createdAt", "desc"),
+      limit(3)
+    );
+    const newsSnap = await getDocs(newsQuery);
+    const latestNews = newsSnap.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+    setLatestNews(latestNews); // <-- Make sure you have const [latestNews, setLatestNews] = useState([]); declared
+
+  } catch (error) {
+    console.error("Error fetching dashboard data:", error);
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -295,6 +307,30 @@ const Dashboard = () => {
           </table>
         </div>
       </div>
+
+        {/* Latest News */}
+        <div className="card mt-8">
+          <h2 className="text-xl font-semibold text-secondary mb-4">Latest News</h2>
+          {latestNews.length === 0 ? (
+            <p className="text-gray-600">No news available.</p>
+          ) : (
+            <ul className="space-y-4">
+              {latestNews.map((news) => (
+                <li key={news.id} className="border-b border-gray-200 pb-3 last:border-none">
+                  <h3 className="text-lg font-semibold text-primary">{news.name || news.title}</h3>
+                  <p className="text-gray-600 line-clamp-2">{news.description}</p>
+                  {news.imageUrl && (
+                    <img
+                      src={news.imageUrl}
+                      alt={news.name || news.title}
+                      className="mt-2 rounded-md w-full max-h-40 object-cover"
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
       {/* Quick Actions */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">

@@ -9,6 +9,7 @@ import CustomerManagement from './components/CustomerManagement';
 import Sidebar from './components/Sidebar';
 import { auth } from './firebase/config';
 import { onAuthStateChanged } from 'firebase/auth';
+import NewsManagement from './components/NewsManagement';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -46,6 +47,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/products" element={<ProductManagement />} />
+            <Route path="/news" element={<NewsManagement/>}/>
             <Route path="/sales" element={<SalesAnalytics />} />
             <Route path="/customers" element={<CustomerManagement />} />
 
